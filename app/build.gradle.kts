@@ -1,0 +1,56 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// GitHub Actions passes its run number in, so every build has a higher version for the in-app updater.
+val buildNumber = (System.getenv("VERSION_CODE") ?: "1").toInt()
+
+android {
+    namespace = "com.daveg.aura"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.daveg.aura"
+        minSdk = 22
+        targetSdk = 34
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
+        buildConfigField("String", "UPDATE_REPO", "\"DaveG27/aura-launcher\"")
+    }
+
+    signingConfigs {
+        create("aura") {
+            storeFile = file("aura.jks")
+            storePassword = "aura-launcher"
+            keyAlias = "aura"
+            keyPassword = "aura-launcher"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("aura")
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("aura")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
+}

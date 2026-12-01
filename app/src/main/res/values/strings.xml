@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aura</string>
+    <string name="guard_name">Aura home button</string>
+    <string name="guard_desc">Lets Aura come back whenever the stock home screen opens (needed on Fire TV, where the Home button can\'t be changed). Aura only watches for the home screen app and reads nothing on screen.</string>
+</resources>
