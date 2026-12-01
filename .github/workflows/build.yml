@@ -29,15 +29,19 @@ jobs:
       - name: Build release APK
         env:
           VERSION_CODE: ${{ github.run_number }}
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: gradle :app:assembleRelease :setup:assembleRelease --no-daemon --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk Aura-Launcher.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Aura-Launcher.apk
+          cp setup/build/outputs/apk/release/setup-release.apk Aura-Setup.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: Aura-Launcher
-          path: Aura-Launcher.apk
+          path: |
+            Aura-Launcher.apk
+            Aura-Setup.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -46,6 +50,9 @@ jobs:
           name: Aura build ${{ github.run_number }}
           body: |
             Aura Launcher build ${{ github.run_number }}.
-            Direct download (always the newest build): https://github.com/${{ github.repository }}/releases/latest/download/Aura-Launcher.apk
-          files: Aura-Launcher.apk
+            TV launcher (always the newest build): https://github.com/${{ github.repository }}/releases/latest/download/Aura-Launcher.apk
+            Phone setup helper for Fire TV: https://github.com/${{ github.repository }}/releases/latest/download/Aura-Setup.apk
+          files: |
+            Aura-Launcher.apk
+            Aura-Setup.apk
           make_latest: true

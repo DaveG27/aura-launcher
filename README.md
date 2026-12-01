@@ -13,7 +13,13 @@ That link always points to the newest build. Aura can also update itself: **Cust
 
 ## Make it your home screen
 - **Google TV / Android TV boxes:** Customise → Behaviour → *Make Aura the home app*.
-- **Fire TV** (Amazon locks the Home button): Customise → Behaviour → turn on *Home button override*, then *Accessibility permission* → enable **Aura home button**.
+- **Fire TV** (Amazon locks the Home button, and newer Fire OS blocks apps from setting themselves up):
+  1. On the TV: Settings → My Fire TV → About → press OK on the device name 7 times, then Developer options → **ADB debugging** → On.
+  2. On an Android phone on the same Wi‑Fi, install **Aura Setup**:
+     `https://github.com/DaveG27/aura-launcher/releases/latest/download/Aura-Setup.apk`
+     (Aura shows a QR code for this in Customise → Behaviour → *Set up Home button*.)
+  3. Tap **Find my Fire TV**, then choose **OK** on the "Allow USB debugging?" box on the TV.
+  It's one-time: Aura keeps the Home button working after that, even through Fire OS updates. Aura Setup can also install Aura on the TV if it isn't there yet.
 
 ## What you can customise
 - **Rows:** as many as you like, in any order. Custom rows hold your own picks; smart rows show Recently used, Most used, All apps, TV apps or Phone apps. Each row has its own card style, size, layout (scrolling row or wrapping grid) and name display.

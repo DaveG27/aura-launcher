@@ -17,6 +17,7 @@ android {
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
         buildConfigField("String", "UPDATE_REPO", "\"DaveG27/aura-launcher\"")
+        buildConfigField("String", "SETUP_APK", "\"https://github.com/DaveG27/aura-launcher/releases/latest/download/Aura-Setup.apk\"")
     }
 
     signingConfigs {
@@ -61,4 +62,6 @@ android {
 dependencies {
     // Talks to the device's own ADB service for the one-button Fire TV Home setup.
     implementation("dev.mobile:dadb:1.2.10")
+    // QR code pointing phones at the Aura Setup app.
+    implementation("com.google.zxing:core:3.5.3")
 }

@@ -254,7 +254,7 @@ class Store(ctx: Context) {
             K.RECENT_COUNT to 10,
 
             K.STARTUP_APP to "",
-            K.HOME_OVERRIDE to false,
+            K.HOME_OVERRIDE to true,
             K.AUTO_UPDATE to true,
 
             K.ROWS to ""

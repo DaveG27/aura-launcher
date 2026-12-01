@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "AuraLauncher"
 include(":app")
+include(":setup")

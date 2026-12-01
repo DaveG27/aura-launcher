@@ -128,7 +128,7 @@ object Ui {
         target?.post { target.requestFocus() }
     }
 
-    private fun buttons(act: Activity, look: Look, specs: List<Pair<String, () -> Unit>>): LinearLayout {
+    fun buttons(act: Activity, look: Look, specs: List<Pair<String, () -> Unit>>): LinearLayout {
         val row = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END

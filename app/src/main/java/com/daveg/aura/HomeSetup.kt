@@ -67,6 +67,7 @@ object HomeSetup {
             finish(act, guardEnabled(act), null, done)
             return
         }
+        if (isFireTv(act)) { phoneSetup(act, done); return }
         if (!adbOn(act)) {
             Ui.confirm(
                 act, "Step 1 of 2 — switch on ADB debugging",
@@ -85,6 +86,88 @@ object HomeSetup {
             return
         }
         connect(act, done)
+    }
+
+    private fun qr(text: String, size: Int): android.graphics.Bitmap? = try {
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(
+            text, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
+            mapOf(com.google.zxing.EncodeHintType.MARGIN to 1)
+        )
+        val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.RGB_565)
+        val px = IntArray(size * size)
+        for (y in 0 until size) for (x in 0 until size) px[y * size + x] = if (m.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        bmp.setPixels(px, 0, size, 0, 0, size, size)
+        bmp
+    } catch (t: Throwable) { null }
+
+    private fun tvAddress(): String? = hosts().firstOrNull { it != "127.0.0.1" && it != "localhost" }
+
+    /**
+     * Fire TV route: newer Fire OS blocks apps on the TV from using the TV's own ADB, so the
+     * one-time switch-on is done by the Aura Setup app on a phone. This waits and celebrates
+     * the moment the phone has finished.
+     */
+    private fun phoneSetup(act: Activity, done: () -> Unit) {
+        val look = Look(act, Store(act))
+        val body = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
+        }
+        val code = qr(BuildConfig.SETUP_APK, look.dp(220))
+        if (code != null) {
+            val iv = android.widget.ImageView(act)
+            iv.setImageBitmap(code)
+            iv.background = Ui.round(android.graphics.Color.WHITE, look.dpf(14f))
+            iv.setPadding(look.dp(8), look.dp(8), look.dp(8), look.dp(8))
+            iv.clipToOutline = true
+            body.addView(iv, LinearLayout.LayoutParams(look.dp(236), look.dp(236)))
+        }
+        val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+        val adbStep = if (adbOn(act)) "✓  ADB debugging is on" else
+            "1.  Settings → My Fire TV → About → press OK on the device name 7 times, then Developer options → ADB debugging → On"
+        val steps = Ui.tv(act, look, 16f, 0xE6FFFFFF.toInt())
+        steps.text = "$adbStep\n\n" +
+            "2.  On your Android phone, scan the code to get the Aura Setup app\n\n" +
+            "3.  Open it and tap Find my Fire TV, then choose OK on the box that appears here\n\n" +
+            (tvAddress()?.let { "This TV's address: $it" } ?: "")
+        col.addView(steps)
+        val waiting = Ui.tv(act, look, 15f, look.accent, true)
+        waiting.text = "Waiting for your phone…"
+        col.addView(waiting, LinearLayout.LayoutParams(-2, -2).apply { topMargin = look.dp(14) })
+        body.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = look.dp(26) })
+
+        val box = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+        box.addView(body)
+        val d = Ui.dialog(act, "Set up the Home button with your phone", box, 880)
+        var watching = true
+        val btns = Ui.buttons(act, look, listOf<Pair<String, () -> Unit>>(
+            "Try on this TV instead" to { watching = false; d.dismiss(); connect(act, done) },
+            "Close" to { watching = false; d.dismiss() }
+        ))
+        box.addView(btns, LinearLayout.LayoutParams(-1, -2).apply { topMargin = look.dp(20) })
+        d.setOnDismissListener { watching = false }
+        d.show()
+        btns.getChildAt(btns.childCount - 1)?.requestFocus()
+
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        val poll = object : Runnable {
+            override fun run() {
+                if (!watching || act.isFinishing) return
+                if (guardEnabled(act)) {
+                    watching = false
+                    d.dismiss()
+                    Store(act).put(K.HOME_OVERRIDE, true)
+                    finish(act, true, null, done)
+                    return
+                }
+                if (!adbOn(act)) waiting.text = "Waiting for ADB debugging to be switched on…"
+                else waiting.text = "Waiting for your phone…"
+                h.postDelayed(this, 2000)
+            }
+        }
+        h.postDelayed(poll, 2000)
     }
 
     /** Every address the device's own ADB service might answer on. */
