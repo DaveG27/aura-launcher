@@ -87,37 +87,84 @@ object HomeSetup {
         connect(act, done)
     }
 
+    /** Every address the device's own ADB service might answer on. */
+    private fun hosts(): List<String> {
+        val out = mutableListOf("127.0.0.1", "localhost")
+        try {
+            for (ni in java.net.NetworkInterface.getNetworkInterfaces()) {
+                if (!ni.isUp || ni.isLoopback) continue
+                for (a in ni.inetAddresses) {
+                    if (a is java.net.Inet4Address && !a.isLoopbackAddress) a.hostAddress?.let { out.add(it) }
+                }
+            }
+        } catch (e: Exception) { }
+        return out.distinct()
+    }
+
+    private fun portOpen(host: String): Boolean = try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, 5555), 1500) }
+        true
+    } catch (e: Exception) { false }
+
     private fun connect(act: Activity, done: () -> Unit) {
         val look = Look(act, Store(act))
         val msg: TextView = Ui.tv(act, look, 17f, 0xE6FFFFFF.toInt())
         msg.text = "A box will pop up on screen asking to allow debugging.\n\n" +
-            "Tick “Always allow from this computer”, then choose OK / Allow."
+            "Tick “Always allow from this computer”, then choose OK / Allow.\n\nConnecting…"
         val box = LinearLayout(act)
         box.addView(msg)
-        val d = Ui.dialog(act, "Step 2 of 2 — choose Allow", box, 620, false)
+        val d = Ui.dialog(act, "Step 2 of 2 — choose Allow", box, 640, false)
         d.show()
         Thread {
-            var error: String? = null
+            val log = StringBuilder()
+            var ok = false
             try {
                 val dir = File(act.filesDir, "adb").apply { mkdirs() }
                 val priv = File(dir, "adbkey")
                 val pub = File(dir, "adbkey.pub")
                 if (!priv.exists() || !pub.exists()) AdbKeyPair.generate(priv, pub)
                 val keys = AdbKeyPair.read(priv, pub)
-                Dadb.create("127.0.0.1", 5555, keys).use { adb ->
-                    adb.shell("settings put secure enabled_accessibility_services ${servicesValue(act)}")
-                    adb.shell("settings put secure accessibility_enabled 1")
-                    adb.shell("pm grant ${act.packageName} android.permission.WRITE_SECURE_SETTINGS")
+                val candidates = hosts()
+                val open = candidates.filter { portOpen(it) }
+                log.append("open: ").append(if (open.isEmpty()) "none" else open.joinToString()).append('\n')
+                // Fire OS often drops the first connection while it shows the Allow box,
+                // so keep trying for about a minute while the user answers it.
+                val deadline = System.currentTimeMillis() + 70_000L
+                var attempt = 0
+                while (!ok && System.currentTimeMillis() < deadline && !act.isFinishing) {
+                    attempt++
+                    val n = attempt
+                    act.runOnUiThread {
+                        msg.text = "A box will pop up on screen asking to allow debugging.\n\n" +
+                            "Tick “Always allow from this computer”, then choose OK / Allow.\n\n" +
+                            "Waiting for you to choose Allow… (try $n)"
+                    }
+                    for (host in (if (open.isEmpty()) candidates else open)) {
+                        try {
+                            Dadb.create(host, 5555, keys).use { adb ->
+                                adb.shell("settings put secure enabled_accessibility_services ${servicesValue(act)}")
+                                adb.shell("settings put secure accessibility_enabled 1")
+                                adb.shell("pm grant ${act.packageName} android.permission.WRITE_SECURE_SETTINGS")
+                            }
+                            if (guardEnabled(act) || canWriteSecure(act)) { ok = true; break }
+                            log.append(host).append(": connected but settings didn't change\n")
+                        } catch (t: Throwable) {
+                            log.append(host).append(": ").append(t.javaClass.simpleName)
+                                .append(t.message?.let { " ($it)" } ?: "").append('\n')
+                        }
+                    }
+                    if (!ok) Thread.sleep(2500)
                 }
             } catch (t: Throwable) {
-                error = t.message ?: t.javaClass.simpleName
+                log.append("setup: ").append(t.javaClass.simpleName).append(t.message?.let { " ($it)" } ?: "").append('\n')
             }
+            val details = log.toString().lines().filter { it.isNotBlank() }.distinct().takeLast(6).joinToString("\n")
             act.runOnUiThread {
                 if (act.isFinishing) return@runOnUiThread
                 d.dismiss()
                 Store(act).put(K.HOME_OVERRIDE, true)
                 ensure(act)
-                finish(act, guardEnabled(act), error, done)
+                finish(act, guardEnabled(act), if (ok) null else details, done)
             }
         }.start()
     }
@@ -133,8 +180,11 @@ object HomeSetup {
         } else {
             Ui.confirm(
                 act, "That didn't work",
-                "Aura couldn't switch the Home button on" + (if (error != null) " ($error)" else "") + ".\n\n" +
-                    "Check ADB debugging is on and choose Allow when the box appears, then try again.",
+                "Aura couldn't switch the Home button on.\n\n" +
+                    "• Check Settings → My Fire TV → Developer options → ADB debugging is On\n" +
+                    "• When the “Allow debugging?” box appears, tick Always allow and choose OK\n" +
+                    "• If it still fails, restart the Fire TV and try once more" +
+                    (if (error != null) "\n\nDetails:\n$error" else ""),
                 "Try again"
             ) { start(act, done) }
         }
