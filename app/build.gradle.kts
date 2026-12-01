@@ -53,4 +53,12 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
     }
+    packaging {
+        resources.excludes += setOf("META-INF/*.kotlin_module", "META-INF/versions/**", "META-INF/LICENSE*", "META-INF/NOTICE*")
+    }
+}
+
+dependencies {
+    // Talks to the device's own ADB service for the one-button Fire TV Home setup.
+    implementation("dev.mobile:dadb:1.2.10")
 }

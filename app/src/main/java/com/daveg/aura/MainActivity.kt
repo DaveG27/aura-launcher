@@ -137,6 +137,8 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         buildHeader()
         reloadApps()
         maybeLaunchStartupApp()
+        HomeSetup.ensure(this)
+        maybeOfferHomeSetup()
         if (st.b(K.AUTO_UPDATE)) ui.postDelayed({ if (!isFinishing) Updater.check(this, true) }, 12000)
     }
 
@@ -673,6 +675,22 @@ class MainActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             if (t == null || !t.startsWith("c:")) { openSettings(); return true }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** First run on a Fire TV: offer the guided Home button setup once. */
+    private fun maybeOfferHomeSetup() {
+        if (!HomeSetup.isFireTv(this) || HomeSetup.guardEnabled(this)) return
+        if (Usage.sp.getBoolean("home_offered", false)) return
+        Usage.sp.edit().putBoolean("home_offered", true).apply()
+        ui.postDelayed({
+            if (isFinishing) return@postDelayed
+            Ui.confirm(
+                this, "Make the Home button open Aura?",
+                "On Fire TV, Amazon's home screen normally comes back when you press Home. " +
+                    "A quick one-time setup fixes that. You can also do it later from Customise → Behaviour.",
+                "Set it up"
+            ) { HomeSetup.start(this) }
+        }, 2500)
     }
 
     // ------------------------------------------------------------------ start-up app

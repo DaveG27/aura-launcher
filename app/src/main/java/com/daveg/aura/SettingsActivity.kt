@@ -384,11 +384,15 @@ class SettingsActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeL
                 if (p.isEmpty()) "None — stays on Aura" else RowsUi.labelOf(st, p)
             }) { pickStartup() },
             Header("Home button"),
-            Action("Make Aura the home app", { "Google TV / Android TV: choose Aura here" }) { openIntent(Settings.ACTION_HOME_SETTINGS) },
-            Toggle("Home button override", K.HOME_OVERRIDE, "For Fire TV and locked devices: returns to Aura whenever the stock home screen opens"),
-            Action("Accessibility permission", {
-                if (guardEnabled()) "Enabled ✓" else "Off — turn on “Aura home button” for the override"
-            }) { openIntent(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+            Action("Set up Home button", {
+                if (HomeSetup.guardEnabled(this) && st.b(K.HOME_OVERRIDE)) "Done ✓ — Home opens Aura"
+                else "Guided setup — makes the Home button open Aura (Fire TV)"
+            }) { HomeSetup.start(this) { reshow() } },
+            Toggle("Home button override", K.HOME_OVERRIDE, "Returns to Aura whenever the stock home screen opens"),
+            Action("Make Aura the home app", { "Google TV / Android TV boxes: choose Aura here" }) { openIntent(Settings.ACTION_HOME_SETTINGS) },
+            Action("Accessibility settings", { if (guardEnabled()) "Aura home button: on ✓" else "Aura home button: off" }) {
+                openIntent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            },
             Header("Updates"),
             Toggle("Check for updates automatically", K.AUTO_UPDATE)
         )
